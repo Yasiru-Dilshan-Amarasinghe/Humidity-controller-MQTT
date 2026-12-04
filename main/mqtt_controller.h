@@ -3,6 +3,9 @@
 #include <stdbool.h>
 
 typedef struct {
+    bool has_sensor;
+    bool select_sensor;
+    bool sensor_is_dht22;
     bool has_humidity;
     bool has_temperature;
     float target_rh;

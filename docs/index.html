@@ -25,15 +25,12 @@
       <div class="section-heading">
         <div>
           <p class="eyebrow">SECURE CONNECTION</p>
-          <h2 id="connection-heading">HiveMQ Cloud</h2>
+          <h2 id="connection-heading">EMQX Cloud</h2>
         </div>
         <span id="brokerStatus" class="badge neutral">Not connected</span>
       </div>
       <div class="connection-grid">
-        <label>Secure WebSocket URL
-          <input id="brokerUrl" type="url" autocomplete="url"
-                 value="wss://ba0fa26c.ala.asia-southeast1.emqxsl.com:8084/mqtt">
-        </label>
+        <input id="brokerUrl" type="hidden" value="wss://ba0fa26c.ala.asia-southeast1.emqxsl.com:8084/mqtt">
         <label>Dashboard MQTT username
           <input id="username" type="text" autocomplete="off" required>
         </label>
@@ -86,9 +83,16 @@
       <div class="section-heading">
         <div>
           <p class="eyebrow">ACTIVE SENSOR TARGETS</p>
-          <h2 id="setpoints-heading">Setpoints</h2>
+          <h2 id="setpoints-heading">Settings</h2>
         </div>
       </div>
+      <details id="sensorMenu">
+        <summary>Sensors</summary>
+        <p>Choose which sensor controls the heater and humidifier.</p>
+        <button type="button" data-sensor="weather_monitor" disabled>Weather Monitor</button>
+        <button type="button" data-sensor="dht22" disabled>DHT22</button>
+        <button type="button" id="returnSettings">Return to settings</button>
+      </details>
       <div class="setpoint-grid">
         <label>Temperature target (°C)
           <input id="targetTemp" type="number" min="0" max="50" step="0.5" inputmode="decimal">
@@ -97,7 +101,7 @@
           <input id="targetRh" type="number" min="0" max="100" step="0.5" inputmode="decimal">
         </label>
       </div>
-      <p class="hint">Targets are for the active sensor selected on the OLED. Controller values refresh about every five seconds.</p>
+      <p class="hint">Targets apply to the active sensor shown above. Controller values refresh about every five seconds.</p>
       <div class="save-row">
         <button id="saveButton" class="primary" type="button" disabled>Save changed targets</button>
         <p id="saveMessage" class="message" role="status">Connect and wait for a fresh controller state.</p>

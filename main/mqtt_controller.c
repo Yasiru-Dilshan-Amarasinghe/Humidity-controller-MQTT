@@ -83,6 +83,19 @@ static bool parse_setpoint_command(const char *payload, size_t length,
     bool valid = true;
     cJSON *item = NULL;
     cJSON_ArrayForEach(item, root) {
+        if (item->string && (strcmp(item->string, "active_sensor") == 0 ||
+                             strcmp(item->string, "target_sensor") == 0)) {
+            if (parsed.has_sensor || !cJSON_IsString(item) ||
+                (strcmp(item->valuestring, "weather_monitor") != 0 &&
+                 strcmp(item->valuestring, "dht22") != 0)) {
+                valid = false;
+                break;
+            }
+            parsed.has_sensor = true;
+            parsed.select_sensor = strcmp(item->string, "active_sensor") == 0;
+            parsed.sensor_is_dht22 = strcmp(item->valuestring, "dht22") == 0;
+            continue;
+        }
         if (item->string == NULL || !cJSON_IsNumber(item) ||
             !isfinite(item->valuedouble)) {
             valid = false;
@@ -117,7 +130,8 @@ static bool parse_setpoint_command(const char *payload, size_t length,
             ++parse_end;
         }
     }
-    valid = valid && (parsed.has_humidity || parsed.has_temperature) &&
+    bool has_targets = parsed.has_humidity || parsed.has_temperature;
+    valid = valid && (parsed.select_sensor ? !has_targets : has_targets) &&
             parse_end == payload + length;
     if (valid) {
         *command = parsed;

@@ -143,6 +143,7 @@ static void control_task(void *arg)
         bool local_setpoints_changed = false;
 
         // ── Page navigation state machine ───────────────────────────
+        active_sensor_t previous_sensor = s_active_sensor;
         switch (page) {
 
             case PAGE_SPLASH:
@@ -240,8 +241,29 @@ static void control_task(void *arg)
         }
 
         mqtt_setpoint_command_t command;
-        bool setpoints_changed = local_setpoints_changed;
+        bool setpoints_changed = local_setpoints_changed || previous_sensor != s_active_sensor;
         while (mqtt_controller_receive_setpoint(&command)) {
+            if (command.has_sensor) {
+                active_sensor_t requested = command.sensor_is_dht22
+                    ? ACTIVE_SENSOR_DHT22 : ACTIVE_SENSOR_WEATHER_MONITOR;
+                if (command.select_sensor) {
+                    if (s_active_sensor != requested) {
+                        s_active_sensor = requested;
+                        sensor_selection = command.sensor_is_dht22 ? 1 : 0;
+                        if (page == PAGE_WEATHER_MONITOR || page == PAGE_DHT22) {
+                            page = command.sensor_is_dht22 ? PAGE_DHT22 : PAGE_WEATHER_MONITOR;
+                            field_selection = FIELD_HUM_THRESHOLD;
+                            editing = false;
+                        }
+                    }
+                    setpoints_changed = true;
+                    continue;
+                }
+                if (requested != s_active_sensor) {
+                    setpoints_changed = true;
+                    continue;
+                }
+            }
             float *humidity_target = (s_active_sensor == ACTIVE_SENSOR_WEATHER_MONITOR)
                 ? &s_wm_hum_threshold : &s_dht_hum_threshold;
             float *temperature_target = (s_active_sensor == ACTIVE_SENSOR_WEATHER_MONITOR)

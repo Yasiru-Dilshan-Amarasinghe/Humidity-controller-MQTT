@@ -82,6 +82,11 @@
     ui.saveButton.disabled = !brokerConnected || deviceOnline !== true || !fresh ||
       pendingConfirmation !== null || !changes || Object.keys(changes).length === 0;
 
+    for (const button of sensorButtons) {
+      const selected = currentState?.active_sensor === button.dataset.sensor;
+      button.setAttribute("aria-pressed", String(selected));
+      button.disabled = selected || !brokerConnected || deviceOnline !== true || !fresh || !!pendingConfirmation;
+    }
     if (!currentState) {
       ui.freshness.textContent = "No fresh reading received";
     } else {
@@ -95,17 +100,13 @@
   }
 
   function updateTargets(state) {
-  const sameSensor = currentState?.active_sensor === state.active_sensor;
-
-  for (const [input, key] of [
-    [form.temperatureTarget, "target_temp_c"],
-    [form.humidityTarget, "target_rh"],
-  ]) {
-    const edited = sameSensor && (
-      input.value.trim() === "" || Number(input.value) !== currentState[key]
-    );
-
-    if (!edited) input.value = String(state[key]);
+    const sameSensor = currentState?.active_sensor === state.active_sensor;
+    for (const [input, key] of [
+      [form.temperatureTarget, "target_temp_c"],
+      [form.humidityTarget, "target_rh"],
+    ]) {
+      const edited = sameSensor && (input.value.trim() === "" || Number(input.value) !== currentState[key]);
+      if (!edited) input.value = String(state[key]);
     }
   }
 
@@ -134,6 +135,7 @@
   function showState(state) {
     updateTargets(state);
     currentState = state;
+    ui.connectionMessage.textContent = "Receiving controller state.";
     lastFreshStateAt = Date.now();
     ui.temperature.innerHTML = state.temp_c === null
       ? `--<small>°C</small>` : `${state.temp_c.toFixed(1)}<small>°C</small>`;
@@ -147,11 +149,11 @@
     ui.sensorError.hidden = state.sensor_error !== true;
 
     if (pendingConfirmation && lastFreshStateAt >= pendingConfirmation.sentAt) {
-      const confirmed = Object.entries(pendingConfirmation.requested)
+      const confirmed = state.active_sensor === pendingConfirmation.sensor && Object.entries(pendingConfirmation.requested)
         .every(([key, target]) => Math.abs(state[key] - target) < 0.05);
       if (confirmed) {
         pendingConfirmation = null;
-        ui.saveMessage.textContent = "Controller confirmed the requested setpoint(s).";
+        ui.saveMessage.textContent = "Controller confirmed the change.";
       }
     }
     refreshControls();
@@ -192,7 +194,7 @@
     try {
       url = new URL(form.brokerUrl.value.trim());
     } catch {
-      ui.connectionMessage.textContent = "Enter a valid HiveMQ secure WebSocket URL.";
+      ui.connectionMessage.textContent = "Enter a valid EMQX secure WebSocket URL.";
       return;
     }
     if (url.protocol !== "wss:" || url.port !== "8084" || url.pathname !== "/mqtt" ||
@@ -210,7 +212,7 @@
     const topics = deviceTopics(form.deviceId.value);
     const sessionId = typeof crypto.randomUUID === "function"
       ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    ui.connectionMessage.textContent = "Connecting to HiveMQ Cloud…";
+    ui.connectionMessage.textContent = "Connecting to EMQX Cloud…";
     clearState();
     deviceOnline = null;
     setBadge(ui.deviceStatus, "Unknown", "neutral");
@@ -234,11 +236,9 @@
         setBadge(ui.brokerStatus, "Broker connected", "online");
         ui.connectionMessage.textContent = "Connected. Waiting for the ESP32 state.";
         mqttClient.subscribe([topics.state, topics.status], { qos: 1 }, (error, granted) => {
-          if (error || granted?.some(result => result.qos === 128)) {
-           ui.connectionMessage.textContent = "Topic subscription failed.";
-           return;
-           }
-          ui.connectionMessage.textContent = "Subscribed. Waiting for the ESP32 state.";
+          if (error || granted?.some(entry => entry.qos === 128)) {
+            ui.connectionMessage.textContent = "Topic subscription failed.";
+          }
         });
         refreshControls();
       });
@@ -287,14 +287,20 @@
     const changes = changedValues();
     if (!changes || Object.keys(changes).length === 0) return;
 
+    publishChange({ ...changes, target_sensor: currentState.active_sensor }, currentState.active_sensor, changes);
+  }
+
+  function publishChange(payload, sensor, changes) {
+    if (!client || !brokerConnected || deviceOnline !== true || !isFresh() || pendingConfirmation) return;
     const request = {
+      sensor,
       requested: changes,
       sentAt: Date.now(),
     };
     pendingConfirmation = request;
-    ui.saveMessage.textContent = "Waiting for controller to report the new target…";
+    ui.saveMessage.textContent = "Waiting for controller to report the change…";
     refreshControls();
-    client.publish(deviceTopics(form.deviceId.value).set, JSON.stringify(changes),
+    client.publish(deviceTopics(form.deviceId.value).set, JSON.stringify(payload),
       { qos: 1, retain: false }, (error) => {
         if (error) {
           if (pendingConfirmation !== request) return;
@@ -310,19 +316,31 @@
       });
   }
 
+  const sensorButtons = document.querySelectorAll("[data-sensor]");
+  for (const button of sensorButtons) {
+    button.addEventListener("click", () => {
+      const sensor = button.dataset.sensor;
+      publishChange({ active_sensor: sensor }, sensor, {});
+    });
+  }
+  document.getElementById("returnSettings").addEventListener("click", () => {
+    const menu = document.getElementById("sensorMenu");
+    menu.open = false;
+    menu.querySelector("summary").focus();
+  });
+
   ui.connectButton.addEventListener("click", connect);
   ui.saveButton.addEventListener("click", save);
   for (const input of [form.temperatureTarget, form.humidityTarget]) {
-  input.addEventListener("input", () => refreshControls());
+    input.addEventListener("input", () => refreshControls());
   }
-  
 
   window.setInterval(() => {
     const now = Date.now();
     if (pendingConfirmation && now - pendingConfirmation.sentAt > CONFIRMATION_TIMEOUT_MS) {
       pendingConfirmation = null;
       ui.saveMessage.textContent =
-        "Timed out: no fresh controller state confirmed the requested target(s).";
+        "Timed out: no fresh controller state confirmed the requested change.";
     }
     refreshControls(now);
   }, 1000);
