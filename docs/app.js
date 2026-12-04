@@ -95,11 +95,17 @@
   }
 
   function updateTargets(state) {
-    if (document.activeElement !== form.temperatureTarget) {
-      form.temperatureTarget.value = state.target_temp_c;
-    }
-    if (document.activeElement !== form.humidityTarget) {
-      form.humidityTarget.value = state.target_rh;
+  const sameSensor = currentState?.active_sensor === state.active_sensor;
+
+  for (const [input, key] of [
+    [form.temperatureTarget, "target_temp_c"],
+    [form.humidityTarget, "target_rh"],
+  ]) {
+    const edited = sameSensor && (
+      input.value.trim() === "" || Number(input.value) !== currentState[key]
+    );
+
+    if (!edited) input.value = String(state[key]);
     }
   }
 
@@ -126,6 +132,7 @@
   }
 
   function showState(state) {
+    updateTargets(state);
     currentState = state;
     lastFreshStateAt = Date.now();
     ui.temperature.innerHTML = state.temp_c === null
@@ -138,7 +145,6 @@
     };
     ui.sensorLabel.textContent = `Sensor: ${sensorNames[state.active_sensor] || state.active_sensor}`;
     ui.sensorError.hidden = state.sensor_error !== true;
-    updateTargets(state);
 
     if (pendingConfirmation && lastFreshStateAt >= pendingConfirmation.sentAt) {
       const confirmed = Object.entries(pendingConfirmation.requested)
@@ -307,12 +313,9 @@
   ui.connectButton.addEventListener("click", connect);
   ui.saveButton.addEventListener("click", save);
   for (const input of [form.temperatureTarget, form.humidityTarget]) {
-    input.addEventListener("input", refreshControls);
-    input.addEventListener("blur", () => {
-      if (currentState) updateTargets(currentState);
-      refreshControls();
-    });
+  input.addEventListener("input", () => refreshControls());
   }
+  
 
   window.setInterval(() => {
     const now = Date.now();
