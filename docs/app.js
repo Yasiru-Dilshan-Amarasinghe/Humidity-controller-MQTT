@@ -189,11 +189,11 @@
       ui.connectionMessage.textContent = "Enter a valid HiveMQ secure WebSocket URL.";
       return;
     }
-    if (url.protocol !== "wss:" || url.port !== "8884" || url.pathname !== "/mqtt" ||
+    if (url.protocol !== "wss:" || url.port !== "8084" || url.pathname !== "/mqtt" ||
         !form.username.value.trim() || !form.password.value ||
         !/^[A-Za-z0-9_-]{1,24}$/.test(form.deviceId.value)) {
       ui.connectionMessage.textContent =
-        "Use wss://<cluster-url>:8884/mqtt, dashboard credentials, and a valid device ID.";
+        "Use wss://<cluster-url>:8084/mqtt, dashboard credentials, and a valid device ID.";
       return;
     }
     if (!window.mqtt || typeof window.mqtt.connect !== "function") {
