@@ -227,11 +227,12 @@
         brokerConnected = true;
         setBadge(ui.brokerStatus, "Broker connected", "online");
         ui.connectionMessage.textContent = "Connected. Waiting for the ESP32 state.";
-        mqttClient.subscribe([
-          { topic: topics.state, qos: 1 },
-          { topic: topics.status, qos: 1 },
-        ], (error) => {
-          if (error) ui.connectionMessage.textContent = "Connected, but topic subscription failed.";
+        mqttClient.subscribe([topics.state, topics.status], { qos: 1 }, (error, granted) => {
+          if (error || granted?.some(result => result.qos === 128)) {
+           ui.connectionMessage.textContent = "Topic subscription failed.";
+           return;
+           }
+          ui.connectionMessage.textContent = "Subscribed. Waiting for the ESP32 state.";
         });
         refreshControls();
       });
