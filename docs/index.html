@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f6f4">
+  <title>Humidity Controller</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://unpkg.com/mqtt@5.10.4/dist/mqtt.min.js"
+          integrity="sha384-Bi12oAdYr14AFkifhhBlMiJVpDvueq9uEXPV1B+vtGzvngGIdSIi/k4kDG+YDnyY"
+          crossorigin="anonymous" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="heading">
+      <div>
+        <p class="eyebrow">REMOTE MONITOR</p>
+        <h1>Humidity controller</h1>
+      </div>
+      <span class="device-label">ESP32-C3</span>
+    </header>
+
+    <section class="card connection" aria-labelledby="connection-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">SECURE CONNECTION</p>
+          <h2 id="connection-heading">HiveMQ Cloud</h2>
+        </div>
+        <span id="brokerStatus" class="badge neutral">Not connected</span>
+      </div>
+      <div class="connection-grid">
+        <label>Secure WebSocket URL
+          <input id="brokerUrl" type="url" autocomplete="url"
+                 placeholder="wss://your-cluster-url:8884/mqtt" required>
+        </label>
+        <label>Dashboard MQTT username
+          <input id="username" type="text" autocomplete="off" required>
+        </label>
+        <label>Dashboard MQTT password
+          <input id="password" type="password" autocomplete="off" required>
+        </label>
+        <label>Device ID
+          <input id="deviceId" type="text" value="01" pattern="[A-Za-z0-9_-]{1,24}" required>
+        </label>
+      </div>
+      <div class="connection-actions">
+        <button id="connectButton" class="primary" type="button">Connect</button>
+        <p id="connectionMessage" class="message" role="status">Credentials stay in this browser session.</p>
+      </div>
+    </section>
+
+    <section class="status-row" aria-label="Controller status">
+      <div class="card status-card">
+        <span class="eyebrow">ESP32 AVAILABILITY</span>
+        <span id="deviceStatus" class="badge neutral">Unknown</span>
+      </div>
+      <div class="card status-card">
+        <span class="eyebrow">LAST FRESH READING</span>
+        <span id="freshness">No reading received</span>
+      </div>
+    </section>
+
+    <section class="card readings" aria-labelledby="readings-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">LIVE CONTROLLER STATE</p>
+          <h2 id="readings-heading">Current readings</h2>
+        </div>
+        <span id="sensorLabel" class="sensor-label">Sensor: --</span>
+      </div>
+      <div class="metrics">
+        <article class="metric">
+          <span class="metric-label">Temperature</span>
+          <strong id="temperature" class="metric-value">--<small>°C</small></strong>
+        </article>
+        <article class="metric">
+          <span class="metric-label">Relative humidity</span>
+          <strong id="humidity" class="metric-value">--<small>%</small></strong>
+        </article>
+      </div>
+      <p id="sensorError" class="message" hidden>The active sensor reports an error.</p>
+    </section>
+
+    <section class="card setpoints" aria-labelledby="setpoints-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">ACTIVE SENSOR TARGETS</p>
+          <h2 id="setpoints-heading">Setpoints</h2>
+        </div>
+      </div>
+      <div class="setpoint-grid">
+        <label>Temperature target (°C)
+          <input id="targetTemp" type="number" min="0" max="50" step="0.5" inputmode="decimal">
+        </label>
+        <label>Humidity target (%RH)
+          <input id="targetRh" type="number" min="0" max="100" step="0.5" inputmode="decimal">
+        </label>
+      </div>
+      <p class="hint">Targets are for the active sensor selected on the OLED. Controller values refresh about every five seconds.</p>
+      <div class="save-row">
+        <button id="saveButton" class="primary" type="button" disabled>Save changed targets</button>
+        <p id="saveMessage" class="message" role="status">Connect and wait for a fresh controller state.</p>
+      </div>
+    </section>
+    <footer>Readings are considered fresh for 15 seconds. A broker acknowledgement does not confirm a setpoint change; a new controller state does.</footer>
+  </main>
+</body>
+</html>
